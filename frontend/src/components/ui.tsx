@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { statusLabels, type Page, type Status } from './api'
+import { statusLabels, type Page, type Status } from '../lib/api'
 
 export function Header({ eyebrow, title, description, action }: {
   eyebrow: string; title: string; description: string; action?: ReactNode

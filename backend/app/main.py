@@ -1,47 +1,55 @@
-import logging
+from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from sqlalchemy.ext.asyncio import async_sessionmaker
 from starlette.exceptions import HTTPException
 
-from .config import settings
-from .routers import auth, bookings, services
+from .api.docs import TAGS
+from .api.v1 import auth, bookings, services, users
+from .core.config import settings
+from .db.session import make_engine
+from .utils.responses import http_error, unexpected_error, validation_error
 
-logger = logging.getLogger("uvicorn.error")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    engine = make_engine()
+    app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        yield
+    finally:
+        await engine.dispose()
 
 
 def create_app():
-    app = FastAPI(title="ServiceHub API", version="1.0.0")
+    app = FastAPI(
+        title="ServiceHub API",
+        version="1.0.0",
+        description=(
+            "Browse the catalog, request service appointments, or manage bookings as an admin.\n\n"
+            "For protected endpoints, call `POST /api/auth/login`, then paste the returned "
+            "`access_token` into **Authorize**."
+        ),
+        openapi_tags=TAGS,
+        lifespan=lifespan,
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[settings().frontend_origin],
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
     )
-    for router in (auth.router, services.router, bookings.router):
+    for router in (auth.router, services.router, bookings.router, users.router):
         app.include_router(router, prefix="/api")
 
-    @app.get("/health", tags=["Health"])
-    def health():
+    app.add_exception_handler(HTTPException, http_error)
+    app.add_exception_handler(RequestValidationError, validation_error)
+    app.add_exception_handler(Exception, unexpected_error)
+
+    @app.get("/health", tags=["Health"], summary="Check API health")
+    async def health():
         return {"status": "ok"}
-
-    @app.exception_handler(HTTPException)
-    async def http_error(request: Request, error: HTTPException):
-        return JSONResponse({"detail": error.detail}, status_code=error.status_code, headers=error.headers)
-
-    @app.exception_handler(RequestValidationError)
-    async def validation_error(request: Request, error: RequestValidationError):
-        errors = [
-            {"loc": entry["loc"], "msg": entry["msg"], "type": entry["type"]}
-            for entry in error.errors()
-        ]
-        return JSONResponse({"detail": errors}, status_code=422)
-
-    @app.exception_handler(Exception)
-    async def unexpected_error(request: Request, error: Exception):
-        logger.error("Unhandled error for %s %s", request.method, request.url.path, exc_info=error)
-        return JSONResponse({"detail": "Something went wrong"}, status_code=500)
 
     return app

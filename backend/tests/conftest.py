@@ -4,50 +4,54 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
-from sqlalchemy.schema import CreateSchema, DropSchema
+from sqlalchemy.engine import make_url
+from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.orm import Session
+from sqlalchemy.schema import CreateSchema, DropSchema
 
-from app.config import settings
-from app.db import Base, get_db
-from app.main import create_app
+from app import main
+from app.core.config import settings
+from app.core.security import passwords
+from app.db.base import Base
 from app.models import Role, User
-from app.security import passwords
+
+
+def enable_foreign_keys(connection, _):
+    connection.execute("PRAGMA foreign_keys=ON")
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    url = os.getenv("TEST_DATABASE_URL", f"sqlite:///{tmp_path / 'test.sqlite3'}")
-    monkeypatch.setenv("DATABASE_URL", url)
+    url = make_url(os.getenv("TEST_DATABASE_URL", f"sqlite:///{tmp_path / 'test.sqlite3'}"))
+    async_url = url.set(drivername="sqlite+aiosqlite") if url.get_backend_name() == "sqlite" else url
+    monkeypatch.setenv("DATABASE_URL", async_url.render_as_string(hide_password=False))
     monkeypatch.setenv("JWT_SECRET", "a-long-signing-key-that-is-only-used-for-tests")
     settings.cache_clear()
     engine = create_engine(url)
+    async_engine = create_async_engine(async_url)
     schema = None
-    if engine.dialect.name == "sqlite":
-        @event.listens_for(engine, "connect")
-        def enable_foreign_keys(connection, _):
-            connection.execute("PRAGMA foreign_keys=ON")
-    elif engine.dialect.name == "postgresql":
-        schema = f"test_{uuid4().hex}"
-        with engine.begin() as connection:
-            connection.execute(CreateSchema(schema))
-        engine = engine.execution_options(schema_translate_map={None: schema})
-    else:
-        raise ValueError("Tests support SQLite and PostgreSQL")
-
     try:
+        if engine.dialect.name == "sqlite":
+            event.listen(engine, "connect", enable_foreign_keys)
+            event.listen(async_engine.sync_engine, "connect", enable_foreign_keys)
+        elif engine.dialect.name == "postgresql":
+            schema = f"test_{uuid4().hex}"
+            with engine.begin() as connection:
+                connection.execute(CreateSchema(schema))
+            options = {"schema_translate_map": {None: schema}}
+            engine.update_execution_options(**options)
+            async_engine.update_execution_options(**options)
+        else:
+            raise ValueError("Tests support SQLite and PostgreSQL")
+
         Base.metadata.create_all(engine)
         with Session(engine) as db:
             db.add(User(name="Admin", email="admin@example.com", role=Role.ADMIN,
                         password_hash=passwords.hash("test-password")))
             db.commit()
 
-        def session():
-            with Session(engine, expire_on_commit=False) as db:
-                yield db
-
-        app = create_app()
-        app.dependency_overrides[get_db] = session
-        with TestClient(app) as test_client:
+        monkeypatch.setattr(main, "make_engine", lambda: async_engine)
+        with TestClient(main.create_app()) as test_client:
             yield test_client
     finally:
         if schema:

@@ -1,14 +1,15 @@
 import argparse
+import asyncio
 from decimal import Decimal
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from .config import settings
-from .db import engine
+from .core.config import settings
+from .core.security import passwords
+from .db.session import make_engine
 from .models import Role, Service, User
-from .schemas import Register
-from .security import passwords
+from .schemas.auth import Register
 
 SERVICES = [
     ("Home cleaning", "Cleaning", "A thorough clean of kitchens, bathrooms and living areas.", "65.00"),
@@ -20,7 +21,7 @@ SERVICES = [
 ]
 
 
-def main():
+async def seed():
     parser = argparse.ArgumentParser(description="Create the administrator and optionally seed demo services")
     parser.add_argument("--demo", action="store_true")
     args = parser.parse_args()
@@ -32,21 +33,25 @@ def main():
         password=config.admin_password.get_secret_value(),
     )
     email = credentials.email.lower()
-    with Session(engine()) as db, db.begin():
-        admin = db.scalar(select(User).where(User.email == email))
-        if admin is not None and admin.role != Role.ADMIN:
-            parser.error("ADMIN_EMAIL already belongs to a customer")
-        if admin is None:
-            db.add(User(
-                name=credentials.name, email=email, role=Role.ADMIN,
-                password_hash=passwords.hash(credentials.password),
-            ))
-        if args.demo and db.scalar(select(Service.id).limit(1)) is None:
-            db.add_all([
-                Service(name=name, category=category, description=description, price=Decimal(price))
-                for name, category, description, price in SERVICES
-            ])
+    engine = make_engine()
+    try:
+        async with AsyncSession(engine) as db, db.begin():
+            admin = await db.scalar(select(User).where(User.email == email))
+            if admin is not None and admin.role != Role.ADMIN:
+                parser.error("ADMIN_EMAIL already belongs to a customer")
+            if admin is None:
+                db.add(User(
+                    name=credentials.name, email=email, role=Role.ADMIN,
+                    password_hash=passwords.hash(credentials.password),
+                ))
+            if args.demo and await db.scalar(select(Service.id).limit(1)) is None:
+                db.add_all([
+                    Service(name=name, category=category, description=description, price=Decimal(price))
+                    for name, category, description, price in SERVICES
+                ])
+    finally:
+        await engine.dispose()
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(seed())

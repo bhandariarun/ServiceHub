@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { dateTime, money, query, statusLabels, transitions, type Booking, type Page, type Service, type Status } from './api'
-import { useResource, useSession } from './session'
+import { dateTime, money, query, statusLabels, transitions, type Booking, type Page, type Service, type Status } from '../lib/api'
+import { useSession } from '../context/AuthContext'
+import { useResource } from '../lib/useResource'
 import { Empty, ErrorMessage, Feedback, Header, Pager, StatusBadge } from './ui'
 
 export function Dashboard() {

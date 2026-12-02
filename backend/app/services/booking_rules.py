@@ -1,4 +1,4 @@
-from .models import Status
+from ..models.booking import Status
 
 TRANSITIONS = {
     Status.PENDING: frozenset({Status.CONFIRMED, Status.CANCELLED}),
