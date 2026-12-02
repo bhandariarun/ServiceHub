@@ -55,7 +55,7 @@ For a quick walkthrough, register a customer and sign in, then call `GET /api/se
 
 | Area | Routes |
 | --- | --- |
-| Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` |
+| Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me` |
 | Public catalog | `GET /services`, `GET /services/categories`, `GET /services/{id}` |
 | Admin catalog | `GET /admin/services`, `POST /services`, `PUT /services/{id}`, `DELETE /services/{id}` |
 | Customer bookings | `POST /bookings`, `GET /bookings`, `GET /bookings/{id}`, `POST /bookings/{id}/cancel` |
@@ -121,7 +121,9 @@ Each table has creation and update timestamps. Bookings keep a copy of the price
 | In progress | Completed |
 | Completed or cancelled | Terminal |
 
-Customers can only view their own bookings. They can cancel their own pending or confirmed bookings before the scheduled time. The API reads the user's current role from the database and registration creates customer accounts only. Passwords are hashed with Argon2 and the frontend keeps the short-lived JWT in tab session storage.
+Customers can only view their own bookings. They can cancel their own pending or confirmed bookings before the scheduled time. The API reads the user's current role from the database and registration creates customer accounts only. Passwords are hashed with Argon2.
+
+The frontend stores the access and refresh tokens in browser session storage for the current tab. Refresh tokens expire 14 days after sign-in by default. Each refresh replaces the previous token, and signing out revokes the current refresh token.
 
 PostgreSQL locks the booking row while checking and applying a status change. Booking creation locks the service row while checking availability and recording the price. Multiple customers can request the same time because the app treats bookings as requests and has no staff-capacity calendar.
 
