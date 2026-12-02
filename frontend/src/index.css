@@ -92,6 +92,36 @@ th { color: #354f49; font-size: .9rem; }
 tbody tr + tr { border-top: 1px solid var(--border); }
 td small { display: block; }
 .section-title { margin-block: 1rem; }
+.booking-chart { margin-top: 1rem; }
+.booking-chart p:last-child { margin-bottom: 0; }
+.booking-chart-layout {
+  display: grid; grid-template-columns: 11rem minmax(0, 1fr); align-items: center;
+  gap: clamp(1rem, 4vw, 3rem); margin-top: 1.25rem;
+}
+.booking-chart-donut {
+  width: 11rem; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
+  justify-self: center;
+}
+.booking-chart-total {
+  display: grid; place-content: center; width: 75%; aspect-ratio: 1;
+  border-radius: 50%; background: var(--paper); text-align: center; color: var(--muted);
+  font-size: .875rem;
+}
+.booking-chart-total strong { color: var(--ink); font-size: 1.65rem; line-height: 1.15; }
+@media (max-width: 40rem) {
+  .booking-chart-layout { grid-template-columns: minmax(0, 1fr); }
+}
+.booking-chart-bars {
+  list-style: none; padding: 0; margin: 0; display: grid; gap: .7rem;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+}
+.booking-chart-bars li {
+  display: grid; grid-column: 1 / -1; grid-template-columns: subgrid;
+  align-items: center; justify-items: start;
+}
+.booking-chart-bars strong { justify-self: end; font-variant-numeric: tabular-nums; }
+.booking-chart-track { width: 100%; height: .65rem; background: #e4eeea; border-radius: 1rem; overflow: hidden; }
+.booking-chart-track > span { display: block; height: 100%; border-radius: inherit; }
 .result-count { margin-bottom: .55rem; }
 .pagination { display: flex; gap: .8rem; align-items: center; justify-content: center; margin-top: 1rem; }
 .error, .notice { padding: .65rem .85rem; border-radius: .5rem; }

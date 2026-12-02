@@ -14,7 +14,7 @@ docker compose exec api python -m app.seed --demo
 
 Open the [app](http://localhost:5173), [Swagger UI](http://localhost:8000/docs), or [OpenAPI JSON](http://localhost:8000/openapi.json). The API container runs the Alembic migration when it starts.
 
-With the example environment, sign in as **admin@example.com** using **ServiceHubDemo123!**. Register through the app to try the customer flow. The seed command reads the admin credentials from `.env` and adds sample services if the catalog is empty. Use `docker compose down` to stop the stack. PostgreSQL data stays in the Compose volume.
+Sign in with the `ADMIN_EMAIL` and `ADMIN_PASSWORD` values in your local `.env`. Register through the app to try the customer flow. The seed command creates the admin account and adds sample services if the catalog is empty. Use `docker compose down` to stop the stack. PostgreSQL data stays in the Compose volume.
 
 ## Run without Docker
 

@@ -1,7 +1,7 @@
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Literal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
@@ -12,6 +12,13 @@ from ..utils.pagination import Pagination
 from .booking_rules import can_transition
 
 BookingSort = Literal["scheduled_asc", "scheduled_desc", "newest"]
+
+
+async def booking_status_counts(db: AsyncSession) -> dict[Status, int]:
+    rows = await db.execute(select(Booking.status, func.count()).group_by(Booking.status))
+    counts = {status: 0 for status in Status}
+    counts.update({status: count for status, count in rows})
+    return counts
 
 
 async def booking_list(

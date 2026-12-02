@@ -5,6 +5,14 @@ import { useSession } from '../context/AuthContext'
 import { useResource } from '../lib/useResource'
 import { Empty, ErrorMessage, Feedback, Header, Pager, StatusBadge } from './ui'
 
+const bookingChartColors: Record<Status, string> = {
+  PENDING: '#a96114',
+  CONFIRMED: '#2167a0',
+  IN_PROGRESS: '#7651a6',
+  COMPLETED: '#087862',
+  CANCELLED: '#a74352',
+}
+
 export function Dashboard() {
   const { user } = useSession()
   const admin = user?.role === 'ADMIN'
@@ -22,11 +30,47 @@ export function Dashboard() {
         <p>{recent.data ? `${recent.data.total} ${recent.data.total === 1 ? 'booking' : 'bookings'}` : 'View your booking list.'}</p>
         <Link className="secondary" to={endpoint}>View bookings</Link></div>
     </div>
+    {admin && <BookingStatusChart />}
     <h2 className="section-title">Recent bookings</h2>
     <Feedback loading={recent.loading} error={recent.error} retry={recent.reload} />
     {recent.data && (recent.data.items.length ? <BookingTable items={recent.data.items} admin={admin} /> :
       <Empty title="No bookings yet" description={admin ? 'Customer requests will appear here.' : 'Your requests will appear here once you book a service.'} />)}
   </>
+}
+
+function BookingStatusChart() {
+  const counts = useResource<Record<Status, number>>('/admin/bookings/status-counts')
+  const data = counts.data
+  const statuses = Object.keys(statusLabels) as Status[]
+  const total = data ? statuses.reduce((sum, status) => sum + data[status], 0) : 0
+  let cumulativeCount = 0
+  const segments = total && data ? statuses.filter(status => data[status] > 0).map(status => {
+    const start = cumulativeCount / total * 100
+    cumulativeCount += data[status]
+    return `${bookingChartColors[status]} ${start}% ${cumulativeCount / total * 100}%`
+  }) : []
+
+  return <section className="panel booking-chart" aria-labelledby="booking-chart-title">
+    <h2 id="booking-chart-title">Bookings by status</h2>
+    <Feedback loading={counts.loading} error={counts.error} retry={counts.reload} />
+    {data && (total === 0 ? <p className="muted">No bookings to chart yet.</p> : <div className="booking-chart-layout">
+      <div className="booking-chart-donut" style={{ background: `conic-gradient(${segments.join(', ')})` }}>
+        <div className="booking-chart-total">
+          <strong>{total.toLocaleString()}</strong>
+          <span>{total === 1 ? 'Total booking' : 'Total bookings'}</span>
+        </div>
+      </div>
+      <ul className="booking-chart-bars" role="list">
+        {statuses.map(status => <li key={status}>
+          <StatusBadge status={status} />
+          <span className="booking-chart-track" aria-hidden="true">
+            <span style={{ width: `${data[status] / total * 100}%`, backgroundColor: bookingChartColors[status] }} />
+          </span>
+          <strong>{data[status].toLocaleString()}</strong>
+        </li>)}
+      </ul>
+    </div>)}
+  </section>
 }
 
 export function BookingForm() {

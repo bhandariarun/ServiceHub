@@ -12,6 +12,12 @@ export function ServiceList() {
   const [page, setPage] = useState(1)
   const categories = useResource<string[]>('/services/categories')
   const services = useResource<Page<Service>>('/services' + query({ q: term, category, sort, page }))
+  const sharedError = Boolean(services.error && categories.error === services.error)
+
+  function retryServices() {
+    if (sharedError) categories.reload()
+    services.reload()
+  }
 
   function searchServices(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -34,8 +40,8 @@ export function ServiceList() {
       </select></label>
       <button>Search</button>
     </form>
-    <Feedback loading={false} error={categories.error} retry={categories.reload} />
-    <Feedback loading={services.loading} error={services.error} retry={services.reload} />
+    {!sharedError && <Feedback loading={false} error={categories.error} retry={categories.reload} />}
+    <Feedback loading={services.loading} error={services.error} retry={retryServices} />
     {services.data && <>
       <p className="muted result-count">{services.data.total} {services.data.total === 1 ? 'service' : 'services'}</p>
       {!services.data.items.length && <Empty title="No services found" description="Try another search or category." />}

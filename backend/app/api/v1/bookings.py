@@ -90,6 +90,15 @@ async def all_bookings(
 
 
 @router.get(
+    "/admin/bookings/status-counts",
+    summary="Count bookings by status",
+    responses=errors(access=ROLE_REQUIRED),
+)
+async def booking_status_counts(db: DB, admin: Admin) -> dict[Status, int]:
+    return await bookings.booking_status_counts(db)
+
+
+@router.get(
     "/admin/bookings/{booking_id}", response_model=BookingOut,
     summary="Get a booking for administration",
     description="Admin only. Includes the customer and service details.",
