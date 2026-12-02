@@ -9,7 +9,7 @@ export type Booking = {
   service: Service; customer: User
 }
 export type Page<T> = { items: T[]; total: number; page: number; page_size: number }
-export type Token = { access_token: string; expires_in: number }
+export type Token = { access_token: string; expires_in: number; refresh_token: string }
 
 const base = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '')
 

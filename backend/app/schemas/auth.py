@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, SecretStr
 
 from .common import Input, Name
 
@@ -19,3 +19,11 @@ class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
     expires_in: Annotated[int, Field(description="Token lifetime in seconds.")]
+
+
+class SessionTokens(Token):
+    refresh_token: str
+
+
+class RefreshRequest(Input):
+    refresh_token: Annotated[SecretStr, Field(min_length=1, max_length=256)]
