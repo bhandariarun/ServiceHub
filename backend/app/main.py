@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import re
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
@@ -24,6 +25,14 @@ async def lifespan(app: FastAPI):
 
 
 def create_app():
+    frontend_origin = settings().frontend_origin
+    allowed_origins = [frontend_origin]
+    local_origin = re.fullmatch(r"(https?://)(localhost|127\.0\.0\.1)(:[0-9]+)?", frontend_origin)
+    if local_origin:
+        scheme, host, port = local_origin.groups()
+        alternate_host = "127.0.0.1" if host == "localhost" else "localhost"
+        allowed_origins.append(f"{scheme}{alternate_host}{port or ''}")
+
     app = FastAPI(
         title="ServiceHub API",
         version="1.0.0",
@@ -37,7 +46,7 @@ def create_app():
     )
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[settings().frontend_origin],
+        allow_origins=allowed_origins,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
     )
